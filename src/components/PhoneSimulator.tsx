@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
-import { SandpackProvider, SandpackPreview } from "@codesandbox/sandpack-react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import {
+  SandpackProvider,
+  SandpackPreview,
+  useSandpack,
+} from "@codesandbox/sandpack-react";
 import { Smartphone, AlertCircle, Loader2 } from "lucide-react";
 
 interface PhoneSimulatorProps {
@@ -10,25 +14,43 @@ interface PhoneSimulatorProps {
   isHealing?: boolean;
 }
 
-const BASE_FILES = {
-  "/index.js": `
-import { AppRegistry } from 'react-native';
+const INDEX_TSX = `
+import { AppRegistry } from 'react-native-web';
 import App from './App';
+
 AppRegistry.registerComponent('main', () => App);
 AppRegistry.runApplication('main', {
   rootTag: document.getElementById('root'),
 });
-`,
-  "/package.json": JSON.stringify({
-    dependencies: {
-      react: "18.2.0",
-      "react-dom": "18.2.0",
-      "react-native": "0.74.3",
-      "react-native-web": "0.19.12",
-      "@react-native-async-storage/async-storage": "1.23.1",
-    },
-  }),
-};
+`;
+
+/**
+ * Maps React Native imports to react-native-web strictly for the browser Sandpack preview
+ * while preserving original React Native code for real Expo APK builds.
+ */
+function adaptForWebPreview(rawCode: string): string {
+  return rawCode.replace(
+    /from\s+(['"])react-native\1/g,
+    "from $1react-native-web$1"
+  );
+}
+
+function SandpackErrorBridge({
+  onSandpackError,
+}: {
+  onSandpackError: (msg: string) => void;
+}) {
+  const { sandpack } = useSandpack();
+  const errorMsg = sandpack.error?.message;
+
+  useEffect(() => {
+    if (errorMsg) {
+      onSandpackError(errorMsg);
+    }
+  }, [errorMsg, onSandpackError]);
+
+  return null;
+}
 
 const EMPTY_STATE = (
   <div className="flex flex-col items-center justify-center h-full gap-4 p-6 text-center">
@@ -51,6 +73,11 @@ export default function PhoneSimulator({
 }: PhoneSimulatorProps) {
   const [hasError, setHasError] = useState(false);
 
+  // Reset error view whenever new/healed code arrives
+  useEffect(() => {
+    setHasError(false);
+  }, [code]);
+
   const handleError = useCallback(
     (error: string) => {
       setHasError(true);
@@ -59,6 +86,11 @@ export default function PhoneSimulator({
       }
     },
     [code, onError]
+  );
+
+  const webPreviewCode = useMemo(
+    () => (code ? adaptForWebPreview(code) : ""),
+    [code]
   );
 
   return (
@@ -90,10 +122,10 @@ export default function PhoneSimulator({
             </div>
           ) : (
             <SandpackProvider
-              template="react"
+              template="react-ts"
               files={{
-                ...BASE_FILES,
-                "/App.tsx": code,
+                "/index.tsx": INDEX_TSX,
+                "/App.tsx": webPreviewCode,
               }}
               options={{
                 externalResources: [],
@@ -105,6 +137,7 @@ export default function PhoneSimulator({
                 },
               }}
             >
+              <SandpackErrorBridge onSandpackError={handleError} />
               <SandpackPreview
                 style={{ width: "100%", height: "100%" }}
                 showNavigator={false}

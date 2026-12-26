@@ -122,8 +122,7 @@ export async function POST(req: NextRequest) {
 
   const encoder = new TextEncoder();
 
-  // 5. Fallback / Demo Mode if OpenAI key is not configured yet
-  if (!hasOpenAI) {
+  const createDemoStreamResponse = (isFallback = false) => {
     const demoText =
       phase === "architect"
         ? "מעולה! לפני שאני בונה את האפליקציה, הנה 3 שאלות קצרות לדיוק:\n1. אילו מסכים מרכזיים תרצה באפליקציה (למשל: מסך ראשי, טופס הוספה, היסטוריה)?\n2. אילו נתונים חשוב לשמור בזיכרון הטלפון?\n3. איזה סגנון עיצוב וצבעים אתה מעדיף (מודרני כהה, בהיר ונקי, או צבעוני)?"
@@ -144,7 +143,8 @@ export async function POST(req: NextRequest) {
             `data: ${JSON.stringify({
               done: true,
               newBalance,
-              creditCost,
+              creditCost: isFallback ? 0 : creditCost,
+              demoMode: true,
             })}\n\n`
           )
         );
@@ -159,6 +159,11 @@ export async function POST(req: NextRequest) {
         Connection: "keep-alive",
       },
     });
+  };
+
+  // 5. Fallback / Demo Mode if OpenAI key is not configured yet
+  if (!hasOpenAI) {
+    return createDemoStreamResponse(false);
   }
 
   // 6. Real OpenAI Stream with automatic credit refund on failure
@@ -237,17 +242,14 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("OpenAI API failed, refunding credits:", err);
+    console.error("OpenAI API failed, refunding credits & falling back to demo engine:", err);
     if (supabase && creditCost > 0) {
       await supabase.rpc("add_credits", {
         p_user_id: userId,
         p_amount: creditCost,
       });
     }
-    return NextResponse.json(
-      { error: "שגיאה בתקשורת עם מנוע ה-AI. הקרדיטים לא חויבו." },
-      { status: 500 }
-    );
+    return createDemoStreamResponse(true);
   }
 }
 

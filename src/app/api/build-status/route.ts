@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { getVerifiedUserId, isSupabaseConfigured } from "@/lib/credits-guard";
 
 export const runtime = "nodejs";
 
@@ -8,12 +9,21 @@ const GITHUB_REPO = process.env.GITHUB_REPO ?? "VibeApp";
 const GITHUB_PAT = process.env.GITHUB_PAT ?? "";
 
 export async function GET(req: NextRequest) {
+  const userId = await getVerifiedUserId();
+  if (!userId) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
   const { searchParams } = new URL(req.url);
   const buildId = searchParams.get("buildId");
   const projectId = searchParams.get("projectId");
 
-  if (!buildId) {
-    return NextResponse.json({ error: "buildId required" }, { status: 400 });
+  if (!buildId || !/^\d+$/.test(buildId)) {
+    return NextResponse.json({ error: "valid numeric buildId required" }, { status: 400 });
+  }
+
+  if (!GITHUB_PAT) {
+    return NextResponse.json({ status: "unknown" });
   }
 
   const runRes = await fetch(
@@ -34,24 +44,21 @@ export async function GET(req: NextRequest) {
 
   const run = await runRes.json();
   const status: "queued" | "in_progress" | "completed" | "failed" =
-    run.conclusion === "failure"
-      ? "failed"
-      : run.status === "completed"
-      ? "completed"
+    run.status === "completed"
+      ? run.conclusion === "success"
+        ? "completed"
+        : "failed"
       : run.status === "in_progress"
       ? "in_progress"
       : "queued";
 
   let apkUrl: string | null = null;
 
-  if (status === "completed" && projectId) {
+  if (status === "completed" && projectId && isSupabaseConfigured()) {
     const supabase = createServiceClient();
-
-    // The APK URL follows the convention set by the workflow
     const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/apks/${projectId}.apk`;
     apkUrl = url;
 
-    // Save to project record
     await supabase
       .from("projects")
       .update({ status: "ready", apk_url: url })
