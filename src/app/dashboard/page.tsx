@@ -102,10 +102,15 @@ export default function DashboardPage() {
   const [credits, setCredits] = useState(15);
 
   // UI panels
+  const [mounted, setMounted] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [isHealing, setIsHealing] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
@@ -556,7 +561,7 @@ export default function DashboardPage() {
             className="p-2 rounded-lg border border-border hover:bg-secondary transition-colors text-muted-foreground hover:text-foreground"
             aria-label="החלף ערכת נושא"
           >
-            {theme === "dark" ? (
+            {mounted && theme === "dark" ? (
               <Sun className="w-4 h-4" />
             ) : (
               <Moon className="w-4 h-4" />

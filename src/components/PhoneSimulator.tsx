@@ -103,8 +103,11 @@ export default function PhoneSimulator({
         {/* Notch */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-28 h-7 bg-foreground/10 rounded-b-2xl z-10" />
 
-        {/* Screen content */}
-        <div className="w-full h-full bg-white overflow-hidden phone-frame-content">
+        {/* Screen content (explicit LTR isolation so Sandpack iframe never shifts under RTL parent) */}
+        <div
+          dir="ltr"
+          className="w-full h-full bg-white overflow-hidden phone-frame-content"
+        >
           {!code ? (
             EMPTY_STATE
           ) : isHealing ? (
