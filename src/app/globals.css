@@ -78,3 +78,14 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Ensure Sandpack PhoneSimulator iframe fills the entire 375x812 phone viewport */
+.phone-frame-content .sp-wrapper,
+.phone-frame-content .sp-layout,
+.phone-frame-content .sp-stack,
+.phone-frame-content .sp-preview,
+.phone-frame-content .sp-preview-container,
+.phone-frame-content .sp-preview-iframe {
+  height: 100% !important;
+  min-height: 100% !important;
+}

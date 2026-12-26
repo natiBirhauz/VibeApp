@@ -123,6 +123,7 @@ export default function PhoneSimulator({
           ) : (
             <SandpackProvider
               template="react-ts"
+              style={{ width: "100%", height: "100%" }}
               files={{
                 "/index.tsx": INDEX_TSX,
                 "/App.tsx": webPreviewCode,
@@ -139,7 +140,7 @@ export default function PhoneSimulator({
             >
               <SandpackErrorBridge onSandpackError={handleError} />
               <SandpackPreview
-                style={{ width: "100%", height: "100%" }}
+                style={{ width: "100%", height: "100%", minHeight: "804px" }}
                 showNavigator={false}
                 showOpenInCodeSandbox={false}
                 showRefreshButton={false}
